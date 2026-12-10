@@ -1,4 +1,4 @@
-FROM ubuntu:22.04
+FROM artifactory.devhub-cloud.cisco.com/sto-ccc-docker-local/hardened_ubuntu:22.04-2026.12.10@sha256:513b29df6074e3badffe497cbeeefdd63a12d868e2bf5586320574950d164fc5
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG C.UTF-8
