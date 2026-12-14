@@ -67,12 +67,18 @@ Publishing and releasing
 ========================
 
 Log in to Artifactory with ``docker login artifactory.devhub-cloud.cisco.com``.
-Run ``make publish DOCKER_VER=<tag>`` to publish all three images for the
-configured platforms. For a release, run ``./release_script.sh <image-revision>``
-from a clean, up-to-date ``master`` checkout. The image revision is independent
-of the Sphinx package version embedded in these Dockerfiles; for example,
-``7.1.2-hardened.1`` records a rebuild of Sphinx 7.1.2 on the hardened bases.
-The release script verifies each published image digest before pushing the
-annotated Git tag ``images-<image-revision>``.
+For an official release, run ``./release_script.sh`` from a clean local
+``main`` checkout that matches ``origin/main``. The script takes no arguments,
+automatically selects the next safe container image version, publishes all three
+images, and verifies their digests. Before publishing, it pushes an annotated Git
+tag named for that version (for example, ``1.1.0``) to reserve it for the current
+``origin/main`` commit. If publishing fails, that version remains reserved so a
+retry cannot publish a different commit under the same image tags; inspect the
+registry and tag before deciding how to recover. Existing ``0.x`` image releases
+remain unchanged; the first release after the ``0.x`` series is ``1.0.0``, unless
+a ``1.x`` image release already exists.
 
+The image release version is independent of the Sphinx package version embedded
+in these Dockerfiles; for example, ``7.1.2-hardened.1`` records a rebuild of
+Sphinx 7.1.2 on the hardened bases.
 .. _Sphinx: http://www.sphinx-doc.org/
