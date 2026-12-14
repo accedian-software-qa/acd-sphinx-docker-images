@@ -27,7 +27,6 @@ fi
 
 registry="${DOCKER_REPO_NAME:-artifactory.devhub-cloud.cisco.com/acc-software-qa-docker}"
 registry="${registry%/}"
-release_version_seed="1.0.0"
 make_image_name_variable=""
 image_refs_are_registry_qualified=0
 legacy_release_tag_prefix="images-"
@@ -46,7 +45,7 @@ semver_is_greater() {
     fi
 }
 
-version_tags=("${release_version_seed}")
+version_tags=()
 while IFS=$'\t' read -r tag subject; do
     version=""
     if [[ "${subject}" == "Container release: "* ]]; then
@@ -67,7 +66,7 @@ for version in "${version_tags[@]}"; do
         latest_version="${version}"
     fi
 done
-if [[ "${latest_version%%.*}" -lt 1 ]]; then
+if [[ -z "${latest_version}" || "${latest_version%%.*}" -lt 1 ]]; then
     release_version="1.0.0"
 else
     major="${latest_version%%.*}"
