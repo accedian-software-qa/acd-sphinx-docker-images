@@ -28,6 +28,9 @@ fi
 registry="${DOCKER_REPO_NAME:-artifactory.devhub-cloud.cisco.com/acc-software-qa-docker}"
 registry="${registry%/}"
 release_version_seed="1.0.0"
+make_image_name_variable=""
+image_refs_are_registry_qualified=0
+legacy_release_tag_prefix="images-"
 images=("sphinx" "sphinx-latexpdf" "sphinx-ci")
 
 semver_is_greater() {
@@ -45,9 +48,15 @@ semver_is_greater() {
 
 version_tags=("${release_version_seed}")
 while IFS=$'\t' read -r tag subject; do
-    [[ "${subject}" == "Container release: "* ]] || continue
-    version="${subject#Container release: }"
-    version="${version%% *}"
+    version=""
+    if [[ "${subject}" == "Container release: "* ]]; then
+        version="${subject#Container release: }"
+        version="${version%% *}"
+    elif [[ "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "${subject}" == "Release "* ]]; then
+        version="${tag}"
+    elif [[ -n "${legacy_release_tag_prefix}" && "${tag}" == "${legacy_release_tag_prefix}"* ]]; then
+        version="${tag#${legacy_release_tag_prefix}}"
+    fi
     [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
     version_tags+=("${version}")
 done < <(git for-each-ref --format='%(refname:strip=2)%09%(contents:subject)' refs/tags)
@@ -73,21 +82,34 @@ if git show-ref --verify --quiet "refs/tags/${release_tag}"; then
     exit 1
 fi
 
-echo "Building and publishing ${#images[@]} image(s) at ${registry} with tag ${release_version}"
-DOCKER_REPO_NAME="${registry}" DOCKER_VER="${release_version}" \
-    PLATFORMS="linux/amd64,linux/arm64/v8" \
-    PUBLISH_PLATFORMS="linux/amd64,linux/arm64/v8" make publish
+echo "Building and publishing ${#images[@]} image(s) with tag ${release_version}"
+make_env=("DOCKER_REPO_NAME=${registry}" "DOCKER_VER=${release_version}" \
+    "PLATFORMS=linux/amd64,linux/arm64/v8" \
+    "PUBLISH_PLATFORMS=linux/amd64,linux/arm64/v8")
+if [[ -n "${make_image_name_variable}" ]]; then
+    make_env+=("${make_image_name_variable}=${images[0]}")
+fi
+env "${make_env[@]}" make publish
 
 image_digest_refs=()
+image_refs=()
 for image in "${images[@]}"; do
-    image_ref="${registry}/${image}:${release_version}"
+    if [[ "${image_refs_are_registry_qualified}" -eq 1 ]]; then
+        image_ref="${image}:${release_version}"
+        image_digest_ref="${image}@DIGEST"
+    else
+        image_ref="${registry}/${image}:${release_version}"
+        image_digest_ref="${registry}/${image}@DIGEST"
+    fi
     digest="$(docker buildx imagetools inspect "${image_ref}" | awk '/^Digest:/ {print $2; exit}')"
     if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
         echo "Failed to verify the published image digest for ${image_ref}" >&2
         exit 1
     fi
-    image_digest_refs+=("${registry}/${image}@${digest}")
-    echo "Verified ${image_ref} -> ${registry}/${image}@${digest}"
+    image_digest_ref="${image_digest_ref/DIGEST/${digest}}"
+    image_refs+=("${image_ref}")
+    image_digest_refs+=("${image_digest_ref}")
+    echo "Verified ${image_ref} -> ${image_digest_ref}"
 done
 
 git fetch origin "+refs/heads/main:refs/remotes/origin/main"
@@ -115,6 +137,6 @@ git push origin "${release_tag}"
 tag_pushed=1
 
 echo "Release complete: ${release_tag}"
-for image in "${images[@]}"; do
-    echo "  ${registry}/${image}:${release_version}"
+for image_ref in "${image_refs[@]}"; do
+    echo "  ${image_ref}"
 done
