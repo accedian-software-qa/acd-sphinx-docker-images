@@ -61,7 +61,7 @@ while IFS=$'\t' read -r tag subject; do
 done < <(git for-each-ref --format='%(refname:strip=2)%09%(contents:subject)' refs/tags)
 
 latest_version=""
-for version in "${version_tags[@]}"; do
+for version in "${version_tags[@]-}"; do
     if [[ -z "${latest_version}" ]] || semver_is_greater "${version}" "${latest_version}"; then
         latest_version="${version}"
     fi
