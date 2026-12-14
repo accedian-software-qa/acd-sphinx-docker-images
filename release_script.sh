@@ -81,6 +81,25 @@ if git show-ref --verify --quiet "refs/tags/${release_tag}"; then
     exit 1
 fi
 
+tag_created=0
+tag_pushed=0
+cleanup_local_tag() {
+    if [[ "${tag_created}" -eq 1 && "${tag_pushed}" -eq 0 ]]; then
+        git tag -d "${release_tag}" >/dev/null
+    fi
+}
+trap cleanup_local_tag EXIT
+
+# Reserve the image version before publishing. If publishing fails or main
+# advances, the next run must not reuse this version for a different commit.
+git tag -a "${release_tag}" \
+    -m "Container release: ${release_version}" \
+    -m "Source branch: origin/main" \
+    -m "Source commit: $(git rev-parse HEAD)"
+tag_created=1
+git push origin "${release_tag}"
+tag_pushed=1
+
 echo "Building and publishing ${#images[@]} image(s) with tag ${release_version}"
 make_env=("DOCKER_REPO_NAME=${registry}" "DOCKER_VER=${release_version}" \
     "PLATFORMS=linux/amd64,linux/arm64/v8" \
@@ -111,29 +130,10 @@ for image in "${images[@]}"; do
     echo "Verified ${image_ref} -> ${image_digest_ref}"
 done
 
-git fetch origin "+refs/heads/main:refs/remotes/origin/main"
-if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
-    echo "origin/main moved during the image build; refusing to tag a non-current main commit." >&2
-    exit 1
-fi
 if [[ -n "$(git status --porcelain)" ]]; then
-    echo "The image build changed the working tree; refusing to create a release tag." >&2
+    echo "The image build changed the working tree; reserved tag ${release_tag} remains. Inspect before retrying." >&2
     exit 1
 fi
-
-tag_created=0
-tag_pushed=0
-cleanup_local_tag() {
-    if [[ "${tag_created}" -eq 1 && "${tag_pushed}" -eq 0 ]]; then
-        git tag -d "${release_tag}" >/dev/null
-    fi
-}
-trap cleanup_local_tag EXIT
-
-git tag -a "${release_tag}" -m "Container release: ${release_version} from origin/main" -m "Artifacts: ${image_digest_refs[*]}"
-tag_created=1
-git push origin "${release_tag}"
-tag_pushed=1
 
 echo "Release complete: ${release_tag}"
 for image_ref in "${image_refs[@]}"; do
