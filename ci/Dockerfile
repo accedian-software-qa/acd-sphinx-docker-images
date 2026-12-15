@@ -1,4 +1,4 @@
-FROM artifactory.devhub-cloud.cisco.com/sto-ccc-docker-local/hardened_ubuntu:22.04-2026.12.10@sha256:513b29df6074e3badffe497cbeeefdd63a12d868e2bf5586320574950d164fc5
+FROM artifactory.devhub-cloud.cisco.com/sto-ccc-docker-local/hardened_debian:13-2026.12.09@sha256:56cff1a6508ff32be07811901d51b7778499fe9c02ab10e75cc1a2b4de7c5439
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG C.UTF-8
@@ -15,7 +15,7 @@ RUN apt-get update \
        imagemagick \
        make \
        lmodern \
-       openjdk-11-jre-headless \
+       openjdk-21-jre-headless \
        python3-venv \
        python3-pip \
        python3-dev \
